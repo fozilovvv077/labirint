@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Neon Labirint — Darajali O'yin</title>
+    <style>
+        :root {
+            --bg-color: #090d16;
+            --panel-bg: rgba(17, 25, 40, 0.78);
+            --border-color: rgba(255, 255, 255, 0.12);
+            --accent-cyan: #00f3ff;
+            --accent-green: #00ff88;
+            --accent-purple: #b537f2;
+            --wall-color: #1e293b;
+            --wall-highlight: #334155;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background-color: var(--bg-color);
+            background-image: 
+                radial-gradient(circle at 15% 20%, rgba(0, 243, 255, 0.08) 0%, transparent 40%),
+                radial-gradient(circle at 85% 80%, rgba(181, 55, 242, 0.08) 0%, transparent 40%);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 15px;
+            overflow-x: hidden;
+        }
+
+        .game-wrapper {
+            width: 100%;
+            max-width: 560px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            align-items: center;
+        }
+
+        /* Sarlavha va boshqaruv tugmalari */
+        .header {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--panel-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--border-color);
+            padding: 12px 18px;
+            border-radius: 16px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+        }
+
+        .title-box h1 {
+            font-size: 1.25rem;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+            background: linear-gradient(90deg, var(--accent-cyan), var(--accent-purple));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .title-box p {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .controls-top {
+            display: flex;
+            gap: 8px;
+        }
+
+        .btn-icon {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            padding: 8px 12px;
+            border-radius: 10px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .btn-icon:hover {
+            background: rgba(255, 255, 255, 0.14);
+            border-color: var(--accent-cyan);
+        }
+
+        .btn-icon.active {
+            background: rgba(0, 243, 255, 0.18);
+            border-color: var(--accent-cyan);
+            color: var(--accent-cyan);
+            box-shadow: 0 0 12px rgba(0, 243, 255, 0.25);
+        }
+
+        /* Statistika paneli */
+        .stats-bar {
+            width: 100%;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+        }
+
+        .stat-card {
+            background: var(--panel-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+            padding: 10px 8px;
+            text-align: center;
+        }
+
+        .stat-label {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            color: var(--text-muted);
+            margin-bottom: 3px;
+        }
+
+        .stat-value {
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: var(--text-main);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .stat-value.highlight {
+            color: var(--accent-cyan);
+        }
+
+        /* O'yin maydoni */
+        .canvas-container {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 1 / 1;
+            background: #0b111e;
+            border-radius: 18px;
+            padding: 10px;
+            border: 1px solid var(--border-color);
+            box-shadow: 
+                0 15px 35px rgba(0, 0, 0, 0.5),
+                inset 0 0 20px rgba(0, 243, 255, 0.05);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+            border-radius: 10px;
+            display: block;
+            touch-action: none;
+        }
+
+        /* Daraja yakunlanganda chiqadigan oyna */
+        .overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(9, 13, 22, 0.88);
+            backdrop-filter: blur(8px);
+            border-radius: 18px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 25px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+            z-index: 10;
+        }
+
+        .overlay.show {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .overlay h2 {
+            font-size: 1.8rem;
+            margin-bottom: 8px;
+            background: linear-gradient(90deg, var(--accent-green), var(--accent-cyan));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .overlay p {
+            color: var(--text-muted);
+            font-size: 0.95rem;
+            margin-bottom: 20px;
+            line-height: 1.5;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent-cyan), #0077ff);
+            color: #050811;
+            border: none;
+            padding: 12px 28px;
+            font-size: 1rem;
+            font-weight: 700;
+            border-radius: 12px;
+            cursor: pointer;
+            box-shadow: 0 0 20px rgba(0, 243, 255, 0.4);
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 0 28px rgba(0, 243, 255, 0.65);
+        }
+
+        .btn-primary:active {
+            transform: translateY(0);
+        }
+
+        /* Mobil D-Pad tugmalari */
+        .dpad {
+            display: grid;
+            grid-template-columns: repeat(3, 56px);
+            grid-template-rows: repeat(2, 56px);
+            gap: 8px;
+            margin-top: 4px;
+        }
+
+        .dpad-btn {
+            background: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+            color: var(--text-main);
+            font-size: 1.3rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background 0.1s, transform 0.1s;
+        }
+
+        .dpad-btn:active {
+            background: rgba(0, 243, 255, 0.25);
+            border-color: var(--accent-cyan);
+            transform: scale(0.94);
+        }
+
+        .dpad-up { grid-column: 2; grid-row: 1; }
+        .dpad-left { grid-column: 1; grid-row: 2; }
+        .dpad-down { grid-column: 2; grid-row: 2; }
+        .dpad-right { grid-column: 3; grid-row: 2; }
+
+        .hint-text {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            text-align: center;
+        }
+
+        @media (min-width: 768px) {
+            .dpad {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="game-wrapper">
+    <!-- Yuqori qism -->
+    <div class="header">
+        <div class="title-box">
+            <h1>NEON LABIRINT</h1>
+            <p>Chiqish portaliga yetib boring</p>
+        </div>
+        <div class="controls-top">
+            <button id="fogBtn" class="btn-icon" title="Qorong'ulik (tuman) rejimini yoqish">
+                🌫️ Tuman
+            </button>
+            <button id="restartBtn" class="btn-icon" title="Darajani qayta boshlash">
+                🔄 Qayta
+            </button>
+        </div>
+    </div>
+
+    <!-- Statistika -->
+    <div class="stats-bar">
+        <div class="stat-card">
+            <div class="stat-label">Daraja</div>
+            <div class="stat-value highlight" id="levelDisplay">1</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">O'lcham</div>
+            <div class="stat-value" id="sizeDisplay">11×11</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Vaqt</div>
+            <div class="stat-value" id="timeDisplay">00:00</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Qadam</div>
+            <div class="stat-value" id="stepsDisplay">0</div>
+        </div>
+    </div>
+
+    <!-- O'yin maydoni -->
+    <div class="canvas-container">
+        <canvas id="mazeCanvas" width="600" height="600"></canvas>
+
+        <!-- G'alaba oynasi -->
+        <div id="winOverlay" class="overlay">
+            <h2 id="winTitle">1-daraja zabt etildi!</h2>
+            <p id="winStats">Vaqt: 00:12 • Qadamlar: 24<br>Keyingi labirint yanada kattaroq va murakkabroq bo'ladi.</p>
+            <button id="nextLevelBtn" class="btn-primary">Keyingi daraja ➔</button>
+        </div>
+    </div>
+
+    <!-- Mobil tugmalar -->
+    <div class="dpad">
+        <button class="dpad-btn dpad-up" data-dir="up">▲</button>
+        <button class="dpad-btn dpad-left" data-dir="left">◀</button>
+        <button class="dpad-btn dpad-down" data-dir="down">▼</button>
+        <button class="dpad-btn dpad-right" data-dir="right">▶</button>
+    </div>
+
+    <div class="hint-text">
+        Boshqaruv: Klaviatura strelkalari / WASD yoki ekranda suring
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('mazeCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // UI elementlari
+    const levelDisplay = document.getElementById('levelDisplay');
+    const sizeDisplay = document.getElementById('sizeDisplay');
+    const timeDisplay = document.getElementById('timeDisplay');
+    const stepsDisplay = document.getElementById('stepsDisplay');
+    const winOverlay = document.getElementById('winOverlay');
+    const winTitle = document.getElementById('winTitle');
+    const winStats = document.getElementById('winStats');
+    const nextLevelBtn = document.getElementById('nextLevelBtn');
+    const restartBtn = document.getElementById('restartBtn');
+    const fogBtn = document.getElementById('fogBtn');
+
+    // O'yin holati
+    let level = 1;
+    let cols = 11;
+    let rows = 11;
+    let grid = []; // 1 = devor, 0 = yo'l
+    let visitedTrail = new Set();
+    let player = { x: 1, y: 1, renderX: 1, renderY: 1 };
+    let goal = { x: 9, y: 9 };
+    let steps = 0;
+    let seconds = 0;
+    let timerInterval = null;
+    let isLevelComplete = false;
+    let fogMode = false;
+    let animFrame = 0;
+
+    // Har bir darajada o'lchamni hisoblash (toq sonlar)
+    function getMazeSizeForLevel(lvl) {
+        // 1-daraja: 11x11, 2-daraja: 15x15, 3-daraja: 19x19 ... max 45x45
+        const size = Math.min(11 + (lvl - 1) * 4, 45);
+        return size % 2 === 0 ? size + 1 : size;
+    }
+
+    // Labirint generatsiyasi (Recursive Backtracker algoritmi)
+    function generateMaze(w, h) {
+        const maze = Array.from({ length: h }, () => Array(w).fill(1));
+
+        function carve(x, y) {
+            maze[y][x] = 0;
+            const directions = [
+                [0, -2], [2, 0], [0, 2], [-2, 0]
+            ].sort(() => Math.random() - 0.5);
+
+            for (const [dx, dy] of directions) {
+                const nx = x + dx;
+                const ny = y + dy;
+                if (nx > 0 && nx < w - 1 && ny > 0 && ny < h - 1 && maze[ny][nx] === 1) {
+                    maze[y + dy / 2][x + dx / 2] = 0;
+                    carve(nx, ny);
+                }
+            }
+        }
+
+        carve(1, 1);
+        return maze;
+    }
+
+    // Eng uzoq chiqish nuqtasini topish (BFS algoritmi orqali)
+    function findFarthestExit(maze, w, h) {
+        const queue = [[1, 1, 0]];
+        const visited = Array.from({ length: h }, () => Array(w).fill(false));
+        visited[1][1] = true;
+        let farthest = { x: w - 2, y: h - 2, dist: 0 };
+
+        const dirs = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+        while (queue.length > 0) {
+            const [cx, cy, dist] = queue.shift();
+            if (dist > farthest.dist) {
+                farthest = { x: cx, y: cy, dist };
+            }
+            for (const [dx, dy] of dirs) {
+                const nx = cx + dx;
+                const ny = cy + dy;
+                if (nx >= 0 && nx < w && ny >= 0 && ny < h && !visited[ny][nx] && maze[ny][nx] === 0) {
+                    visited[ny][nx] = true;
+                    queue.push([nx, ny, dist + 1]);
+                }
+            }
+        }
+        return { x: farthest.x, y: farthest.y };
+    }
+
+    // Vaqtni formatlash
+    function formatTime(sec) {
+        const m = String(Math.floor(sec / 60)).padStart(2, '0');
+        const s = String(sec % 60).padStart(2, '0');
+        return `${m}:${s}`;
+    }
+
+    function startTimer() {
+        clearInterval(timerInterval);
+        seconds = 0;
+        timeDisplay.textContent = "00:00";
+        timerInterval = setInterval(() => {
+            if (!isLevelComplete) {
+                seconds++;
+                timeDisplay.textContent = formatTime(seconds);
+            }
+        }, 1000);
+    }
+
+    // Darajani ishga tushirish
+    function initLevel() {
+        isLevelComplete = false;
+        winOverlay.classList.remove('show');
+
+        const size = getMazeSizeForLevel(level);
+        cols = size;
+        rows = size;
+
+        grid = generateMaze(cols, rows);
+        player = { x: 1, y: 1, renderX: 1, renderY: 1 };
+        goal = findFarthestExit(grid, cols, rows);
+
+        visitedTrail.clear();
+        visitedTrail.add(`${player.x},${player.y}`);
+
+        steps = 0;
+        levelDisplay.textContent = level;
+        sizeDisplay.textContent = `${cols}×${rows}`;
+        stepsDisplay.textContent = steps;
+
+        // 4-darajadan boshlab avtomatik tuman rejimini taklif qilish yoki murakkablashtirish
+        startTimer();
+    }
+
+    // O'yinchini harakatlantirish
+    function movePlayer(dx, dy) {
+        if (isLevelComplete) return;
+
+        const nx = player.x + dx;
+        const ny = player.y + dy;
+
+        if (nx >= 0 && nx < cols && ny >= 0 && ny < rows && grid[ny][nx] === 0) {
+            player.x = nx;
+            player.y = ny;
+            steps++;
+            stepsDisplay.textContent = steps;
+            visitedTrail.add(`${nx},${ny}`);
+
+            // G'alaba tekshiruvi
+            if (player.x === goal.x && player.y === goal.y) {
+                handleLevelWin();
+            }
+        }
+    }
+
+    function handleLevelWin() {
+        isLevelComplete = true;
+        clearInterval(timerInterval);
+        winTitle.textContent = `${level}-daraja zabt etildi!`;
+        const nextSize = getMazeSizeForLevel(level + 1);
+        winStats.innerHTML = `Vaqt: <strong>${formatTime(seconds)}</strong> • Qadamlar: <strong>${steps}</strong><br>Keyingi daraja o'lchami: <strong>${nextSize}×${nextSize}</strong>`;
+        setTimeout(() => {
+            winOverlay.classList.add('show');
+        }, 250);
+    }
+
+    // Chizish sikli (60 FPS animatsiya)
+    function draw() {
+        animFrame += 0.06;
+
+        // Silliq harakat interpolyatsiyasi
+        player.renderX += (player.x - player.renderX) * 0.35;
+        player.renderY += (player.y - player.renderY) * 0.35;
+
+        const cellSize = canvas.width / cols;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Fon
+        ctx.fillStyle = '#0b111e';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Bosib o'tilgan yo'l izlari
+        ctx.fillStyle = 'rgba(0, 243, 255, 0.08)';
+        visitedTrail.forEach(pos => {
+            const [vx, vy] = pos.split(',').map(Number);
+            ctx.fillRect(vx * cellSize, vy * cellSize, cellSize + 0.5, cellSize + 0.5);
+        });
+
+        // Devorlarni chizish
+        for (let y = 0; y < rows; y++) {
+            for (let x = 0; x < cols; x++) {
+                if (grid[y][x] === 1) {
+                    const px = x * cellSize;
+                    const py = y * cellSize;
+
+                    ctx.fillStyle = '#1e293b';
+                    ctx.fillRect(px, py, cellSize + 0.6, cellSize + 0.6);
+
+                    // Devor ustki yorug'lik chizig'i
+                    ctx.fillStyle = '#2d3b52';
+                    ctx.fillRect(px, py, cellSize, Math.max(1.5, cellSize * 0.12));
+                }
+            }
+        }
+
+        // Chiqish portali (pulsatsiyalanuvchi yashil nur)
+        const pulse = Math.sin(animFrame * 1.5) * 0.12 + 0.85;
+        const gx = (goal.x + 0.5) * cellSize;
+        const gy = (goal.y + 0.5) * cellSize;
+        const goalRadius = cellSize * 0.36 * pulse;
+
+        ctx.save();
+        ctx.shadowColor = '#00ff88';
+        ctx.shadowBlur = 16;
+        ctx.fillStyle = '#00ff88';
+        ctx.beginPath();
+        ctx.arc(gx, gy, goalRadius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Portal ichki halqasi
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = Math.max(1.5, cellSize * 0.08);
+        ctx.beginPath();
+        ctx.arc(gx, gy, goalRadius * 0.55, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // O'yinchi (Neon ko'k shar)
+        const px = (player.renderX + 0.5) * cellSize;
+        const py = (player.renderY + 0.5) * cellSize;
+        const playerRadius = cellSize * 0.34;
+
+        ctx.save();
+        ctx.shadowColor = '#00f3ff';
+        ctx.shadowBlur = 18;
+        ctx.fillStyle = '#00f3ff';
+        ctx.beginPath();
+        ctx.arc(px, py, playerRadius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // O'yinchi markazidagi oq yadro
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(px, py, playerRadius * 0.42, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Tuman (Fog of War) rejimi
+        if (fogMode && !isLevelComplete) {
+            const visionRadius = cellSize * 3.6;
+            const gradient = ctx.createRadialGradient(
+                px, py, visionRadius * 0.35,
+                px, py, visionRadius
+            );
+            gradient.addColorStop(0, 'rgba(9, 13, 22, 0)');
+            gradient.addColorStop(0.75, 'rgba(9, 13, 22, 0.88)');
+            gradient.addColorStop(1, 'rgba(9, 13, 22, 0.985)');
+
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+
+        requestAnimationFrame(draw);
+    }
+
+    // Klaviatura boshqaruvi
+    window.addEventListener('keydown', (e) => {
+        const key = e.key.toLowerCase();
+        if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(key)) {
+            e.preventDefault();
+        }
+        if (key === 'arrowup' || key === 'w') movePlayer(0, -1);
+        if (key === 'arrowdown' || key === 's') movePlayer(0, 1);
+        if (key === 'arrowleft' || key === 'a') movePlayer(-1, 0);
+        if (key === 'arrowright' || key === 'd') movePlayer(1, 0);
+    });
+
+    // Sensorli ekran (Swipe) boshqaruvi
+    let touchStartX = 0;
+    let touchStartY = 0;
+
+    canvas.addEventListener('touchstart', (e) => {
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+    }, { passive: true });
+
+    canvas.addEventListener('touchend', (e) => {
+        const dx = e.changedTouches[0].clientX - touchStartX;
+        const dy = e.changedTouches[0].clientY - touchStartY;
+        const absX = Math.abs(dx);
+        const absY = Math.abs(dy);
+
+        if (Math.max(absX, absY) > 20) {
+            if (absX > absY) {
+                movePlayer(dx > 0 ? 1 : -1, 0);
+            } else {
+                movePlayer(0, dy > 0 ? 1 : -1);
+            }
+        }
+    }, { passive: true });
+
+    // Ekrandagi D-Pad tugmalari
+    document.querySelectorAll('.dpad-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const dir = btn.dataset.dir;
+            if (dir === 'up') movePlayer(0, -1);
+            if (dir === 'down') movePlayer(0, 1);
+            if (dir === 'left') movePlayer(-1, 0);
+            if (dir === 'right') movePlayer(1, 0);
+        });
+    });
+
+    // Tugmalar hodisalari
+    nextLevelBtn.addEventListener('click', () => {
+        level++;
+        initLevel();
+    });
+
+    restartBtn.addEventListener('click', () => {
+        initLevel();
+    });
+
+    fogBtn.addEventListener('click', () => {
+        fogMode = !fogMode;
+        fogBtn.classList.toggle('active', fogMode);
+    });
+
+    // O'yinni boshlash
+    initLevel();
+    draw();
+</script>
+</body>
+</html>
